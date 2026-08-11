@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevSpace - Coder Community</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class', theme: { extend: { colors: { darkBg: '#0f172a', darkCard: '#1e293b' } } } }
+    </script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- SUPABASE SDK (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-darkBg dark:text-gray-100 transition-colors duration-300 h-screen flex overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white dark:bg-darkCard border-r border-gray-200 dark:border-gray-800 flex flex-col">
+        <div class="h-16 flex items-center px-6 border-b border-gray-200 dark:border-gray-800">
+            <i class="fa-solid fa-code text-blue-500 text-xl mr-2"></i>
+            <span class="font-bold text-xl tracking-tight">DevSpace</span>
+        </div>
+        <nav class="flex-1 px-4 py-6 space-y-2">
+            <button onclick="switchTab('notesTab')" class="nav-btn w-full flex items-center px-4 py-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl transition-all" id="nav-notes">
+                <i class="fa-solid fa-book w-6 text-center"></i> Code Notes
+            </button>
+            <button onclick="switchTab('chatTab')" class="nav-btn w-full flex items-center px-4 py-3 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all" id="nav-chat">
+                <i class="fa-solid fa-comments w-6 text-center"></i> Global Chat
+            </button>
+            <button onclick="switchTab('codeTab')" class="nav-btn w-full flex items-center px-4 py-3 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all" id="nav-code">
+                <i class="fa-solid fa-laptop-code w-6 text-center"></i> Playground
+            </button>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-screen relative">
+        <!-- Topbar with Auth -->
+        <header class="h-16 bg-white/80 dark:bg-darkCard/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-6 z-10">
+            <h1 class="text-xl font-semibold" id="pageTitle">Code Notes</h1>
+            
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleTheme()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <i class="fa-solid fa-moon dark:hidden text-gray-600"></i>
+                    <i class="fa-solid fa-sun hidden dark:block text-yellow-400"></i>
+                </button>
+                
+                <!-- Login / Signup Form -->
+                <div id="authBox" class="flex items-center gap-2 text-sm">
+                    <input id="emailInput" type="email" placeholder="Email" class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border-none outline-none w-32">
+                    <input id="passwordInput" type="password" placeholder="Password" class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 border-none outline-none w-32">
+                    <button onclick="signUp()" class="text-blue-600 dark:text-blue-400 font-medium hover:underline">Sign Up</button>
+                    <button onclick="logIn()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg font-medium">Log In</button>
+                </div>
+
+                <!-- Logged In User Profile -->
+                <div id="userBox" class="hidden flex items-center gap-3 text-sm">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center text-white font-bold" id="userInitial"></div>
+                    <span id="userEmailDisplay" class="font-medium hidden md:block"></span>
+                    <button onclick="logOut()" class="text-red-500 hover:underline font-medium">Log Out</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dynamic Views -->
+        <div class="flex-1 overflow-y-auto p-6">
+            
+            <!-- NOTES TAB -->
+            <div id="notesTab" class="tab-content max-w-4xl mx-auto space-y-6">
+                <div class="bg-white dark:bg-darkCard rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+                    <textarea id="noteInput" class="w-full bg-gray-50 dark:bg-darkBg border-none rounded-xl p-4 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 outline-none resize-none" rows="3" placeholder="Share a coding concept, snippet, or note..."></textarea>
+                    <div class="flex justify-end mt-4">
+                        <button onclick="publishNote()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-medium transition-colors">Publish Note</button>
+                    </div>
+                </div>
+                
+                <!-- Dynamic Feed -->
+                <div id="notesFeed" class="space-y-4">
+                    <!-- Notes loaded from Supabase will appear here -->
+                    <div class="text-center text-gray-400 py-10">Loading community notes...</div>
+                </div>
+            </div>
+
+            <!-- CHAT TAB -->
+            <div id="chatTab" class="tab-content hidden h-full flex flex-col max-w-4xl mx-auto bg-white dark:bg-darkCard rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+                <div id="chatContainer" class="flex-1 overflow-y-auto p-6 space-y-4 flex flex-col">
+                    <!-- Chat messages injected here -->
+                </div>
+                <div class="p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-darkBg flex gap-2">
+                    <input id="chatInput" type="text" placeholder="Message global chat..." class="flex-1 bg-white dark:bg-darkCard border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none text-sm" onkeypress="handleChatEnter(event)">
+                    <button onclick="sendMessage()" class="bg-blue-600 hover:bg-blue-700 text-white w-12 rounded-xl flex items-center justify-center transition-colors"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+
+            <!-- CODE TAB (Static Simulator) -->
+            <div id="codeTab" class="tab-content hidden h-full flex flex-col gap-4">
+                <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 h-full">
+                    <div class="flex flex-col bg-white dark:bg-darkCard rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+                        <div class="bg-gray-100 dark:bg-darkBg px-4 py-3 text-sm font-mono text-gray-500 flex justify-between items-center">
+                            <span>index.html</span>
+                            <button onclick="runCode()" class="bg-blue-100 text-blue-600 px-3 py-1 rounded-lg">Run Code</button>
+                        </div>
+                        <textarea id="codeEditor" class="flex-1 w-full p-4 font-mono text-sm resize-none outline-none bg-gray-50 dark:bg-darkBg" spellcheck="false">&lt;h1&gt;Hello Dev!&lt;/h1&gt;</textarea>
+                    </div>
+                    <div class="bg-white rounded-2xl overflow-hidden flex flex-col">
+                         <div class="bg-gray-100 px-4 py-3 text-sm font-mono text-gray-500">Live Preview</div>
+                         <iframe id="codeOutput" class="flex-1 w-full bg-white"></iframe>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Application Logic & Supabase Integration -->
+    <script>
+        // ==========================================
+        // 1. SUPABASE INITIALIZATION
+        // ==========================================
+        const { createClient } = supabase;
+        
+        // 🚨 UPDATE THESE TWO LINES WITH YOUR KEYS 🚨
+        const supabaseUrl = 'YOUR_SUPABASE_PROJECT_URL';
+        const supabaseKey = 'YOUR_SUPABASE_ANON_KEY';
+        
+        const db = createClient(supabaseUrl, supabaseKey);
+        let currentUser = null;
+
+        // ==========================================
+        // 2. AUTHENTICATION SYSTEM
+        // ==========================================
+        async function checkUser() {
+            const { data: { user } } = await db.auth.getUser();
+            currentUser = user;
+            
+            if (user) {
+                document.getElementById('authBox').classList.add('hidden');
+                document.getElementById('userBox').classList.remove('hidden');
+                document.getElementById('userEmailDisplay').innerText = user.email;
+                document.getElementById('userInitial').innerText = user.email[0].toUpperCase();
+                loadNotes();
+                loadMessages();
+            } else {
+                document.getElementById('authBox').classList.remove('hidden');
+                document.getElementById('userBox').classList.add('hidden');
+                document.getElementById('notesFeed').innerHTML = '<div class="text-center py-10">Log in to view and post notes.</div>';
+                document.getElementById('chatContainer').innerHTML = '<div class="text-center py-10">Log in to join the chat.</div>';
+            }
+        }
+
+        async function signUp() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+            const { data, error } = await db.auth.signUp({ email, password });
+            if (error) alert(error.message);
+            else {
+                alert('Account created! You are now logged in.');
+                checkUser();
+            }
+        }
+
+        async function logIn() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
+            if (error) alert(error.message);
+            else checkUser();
+        }
+
+        async function logOut() {
+            await db.auth.signOut();
+            checkUser();
+        }
+
+        // ==========================================
+        // 3. CODE NOTES (Database Insert & Read)
+        // ==========================================
+        async function publishNote() {
+            if (!currentUser) return alert("Log in first!");
+            const content = document.getElementById('noteInput').value;
+            if (!content) return;
+
+            const { error } = await db.from('notes').insert([{ content: content, user_email: currentUser.email }]);
+            if (error) alert(error.message);
+            else {
+                document.getElementById('noteInput').value = '';
+                loadNotes(); // Refresh feed
+            }
+        }
+
+        async function loadNotes() {
+            if (!currentUser) return;
+            const { data, error } = await db.from('notes').select('*').order('created_at', { ascending: false });
+            if (error) return;
+            
+            const feed = document.getElementById('notesFeed');
+            feed.innerHTML = ''; 
+            
+            data.forEach(note => {
+                feed.innerHTML += `
+                <div class="bg-white dark:bg-darkCard rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+                    <div class="flex items-center mb-3">
+                        <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold mr-3">
+                            ${note.user_email[0].toUpperCase()}
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm">${note.user_email}</h4>
+                        </div>
+                    </div>
+                    <p class="text-sm leading-relaxed whitespace-pre-wrap font-mono bg-gray-50 dark:bg-darkBg p-4 rounded-xl border border-gray-100 dark:border-gray-700">${note.content}</p>
+                </div>`;
+            });
+        }
+
+        // ==========================================
+        // 4. GLOBAL CHAT (Realtime Integration)
+        // ==========================================
+        function handleChatEnter(e) { if (e.key === 'Enter') sendMessage(); }
+
+        async function sendMessage() {
+            if (!currentUser) return alert("Log in first!");
+            const text = document.getElementById('chatInput').value;
+            if (!text) return;
+
+            await db.from('messages').insert([{ text: text, user_email: currentUser.email }]);
+            document.getElementById('chatInput').value = '';
+        }
+
+        async function loadMessages() {
+            if (!currentUser) return;
+            const { data } = await db.from('messages').select('*').order('created_at', { ascending: true });
+            document.getElementById('chatContainer').innerHTML = '';
+            data.forEach(renderMessage);
+            scrollToBottom();
+        }
+
+        function renderMessage(msg) {
+            const isMe = currentUser && msg.user_email === currentUser.email;
+            const container = document.getElementById('chatContainer');
+            
+            container.innerHTML += `
+                <div class="flex items-start ${isMe ? 'flex-row-reverse' : ''}">
+                    <div class="w-8 h-8 rounded-full ${isMe ? 'bg-blue-600 ml-3' : 'bg-purple-600 mr-3'} flex-shrink-0 flex items-center justify-center text-white text-xs font-bold">
+                        ${msg.user_email[0].toUpperCase()}
+                    </div>
+                    <div class="${isMe ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-darkBg text-gray-900 dark:text-gray-100'} rounded-2xl ${isMe ? 'rounded-tr-none' : 'rounded-tl-none'} p-3 max-w-[80%] text-sm shadow-sm">
+                        <div class="text-[10px] opacity-60 mb-1">${msg.user_email}</div>
+                        ${msg.text}
+                    </div>
+                </div>`;
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('chatContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // 🟢 REALTIME LISTENER: Listen for new messages instantly
+        db.channel('public:messages')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+              renderMessage(payload.new);
+          })
+          .subscribe();
+
+
+        // ==========================================
+        // 5. UI INTERACTIONS (Tabs & Playground)
+        // ==========================================
+        function toggleTheme() { document.documentElement.classList.toggle('dark'); }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            const titles = { 'notesTab': 'Code Notes', 'chatTab': 'Global Chat', 'codeTab': 'Playground' };
+            document.getElementById('pageTitle').innerText = titles[tabId];
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn w-full flex items-center px-4 py-3 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all';
+            });
+            const activeBtn = document.getElementById('nav-' + tabId.replace('Tab', ''));
+            activeBtn.className = 'nav-btn w-full flex items-center px-4 py-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-xl transition-all';
+            
+            if(tabId === 'chatTab') scrollToBottom();
+        }
+
+        function runCode() {
+            const code = document.getElementById('codeEditor').value;
+            const outputFrame = document.getElementById('codeOutput').contentWindow.document;
+            outputFrame.open(); outputFrame.write(code); outputFrame.close();
+        }
+
+        // Initialize App
+        runCode();
+        checkUser();
+    </script>
+</body>
+</html>
